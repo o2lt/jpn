@@ -1,5 +1,4 @@
-
-const window.VOCAB_DB = {
+window.VOCAB_DB = {
     'greetings': {
         title: 'あいさつ',
         data: [
