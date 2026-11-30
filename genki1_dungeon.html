@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Genki 1 Vocab Dungeon - Boss Wave & Forge</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --purple: #a855f7;
+    --hp-green: #22c55e;
+    --hp-red: #ef4444;
+    --gold: #facc15;
+  }
+
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 10px;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100dvh;
+  }
+
+  #game-container {
+    width: 100%;
+    max-width: 720px;
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  select, button {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  select:hover, button:hover:not(:disabled) { border-color: var(--accent); }
+
+  .stats-pill {
+    font-size: 0.82rem;
+    color: var(--muted);
+    background: #0f172a;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--panel-border);
+  }
+  .stats-pill strong { color: var(--gold); }
+
+  /* Arena Header */
+  .arena-header {
+    background: radial-gradient(circle at top, #1e293b, #0f172a);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+    margin-bottom: 12px;
+    position: relative;
+  }
+
+  .bars-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .bar-group { flex: 1; text-align: left; }
+  .bar-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .bar-track {
+    width: 100%;
+    height: 10px;
+    background: #334155;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; transition: width 0.3s ease; }
+
+  .mode-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    margin-bottom: 6px;
+  }
+  .mode-intercept { background: rgba(56, 189, 248, 0.18); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.4); }
+  .mode-forge { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.45); }
+  .mode-revenge { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+  .prompt-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0;
+  }
+
+  .enemy-word {
+    font-size: clamp(1.75rem, 6vw, 2.3rem);
+    font-weight: 700;
+    letter-spacing: 1px;
+    word-break: keep-all;
+  }
+  .enemy-word.english-prompt {
+    font-size: clamp(1.2rem, 4.5vw, 1.55rem);
+    color: var(--gold);
+  }
+
+  .audio-btn {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-size: 1.1rem;
+    padding: 6px 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .audio-btn.speaking {
+    background: var(--accent);
+    color: #0f172a;
+    transform: scale(1.1);
+  }
+
+  .enemy-reading {
+    font-size: 1.05rem;
+    color: var(--accent);
+    min-height: 1.3em;
+    margin-bottom: 6px;
+  }
+
+  .hint-btn {
+    font-size: 0.76rem;
+    padding: 5px 10px;
+    background: rgba(148, 163, 184, 0.1);
+    color: var(--muted);
+  }
+
+  .dmg-popup {
+    position: absolute;
+    right: 18px;
+    top: 38px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--gold);
+    pointer-events: none;
+    animation: floatUp 0.9s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-28px) scale(1.15); }
+  }
+
+  /* =========================================
+     MECHANIC 1: INTERCEPT FIELD (Mobile-Safe)
+     ========================================= */
+  #intercept-field {
+    position: relative;
+    width: 100%;
+    height: 260px;
+    background: #0b1120;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    overflow: hidden;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .shield-line {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background: linear-gradient(to bottom, var(--accent), var(--hp-green));
+    box-shadow: 0 0 12px var(--accent);
+  }
+
+  .orb {
+    position: absolute;
+    padding: 9px 14px;
+    max-width: 72%;
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 18px;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.25;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    touch-action: manipulation;
+  }
+  .orb:active, .orb:hover {
+    border-color: var(--accent);
+    z-index: 10;
+  }
+  .orb.hit-ok {
+    background: rgba(34, 197, 94, 0.3);
+    border-color: var(--hp-green);
+    color: #86efac;
+  }
+  .orb.hit-bad {
+    background: rgba(239, 68, 68, 0.3);
+    border-color: var(--hp-red);
+    color: #fca5a5;
+  }
+
+  /* =========================================
+     MECHANIC 2: WORD FORGE
+     ========================================= */
+  #forge-field {
+    background: #0b1120;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .forge-slots {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 52px;
+    padding: 8px;
+    background: #0f172a;
+    border: 2px dashed #475569;
+    border-radius: 10px;
+    margin-bottom: 14px;
+  }
+
+  .slot-tile {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    background: rgba(168, 85, 247, 0.22);
+    border: 1px solid var(--purple);
+    border-radius: 8px;
+    font-size: 1.3rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #f3e8ff;
+  }
+
+  .forge-pool {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-bottom: 14px;
+  }
+
+  .pool-tile {
+    min-width: 46px;
+    height: 46px;
+    padding: 0 13px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .pool-tile:disabled { opacity: 0.25; cursor: default; }
+
+  .forge-actions { display: flex; justify-content: center; gap: 10px; }
+  .forge-submit {
+    background: var(--purple);
+    border-color: var(--purple);
+    color: #fff;
+    font-weight: 700;
+    padding: 10px 22px;
+  }
+
+  .combat-log {
+    margin-top: 10px;
+    font-size: 0.88rem;
+    min-height: 22px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .shake { animation: shake 0.25s ease-in-out; }
+  .hidden { display: none !important; }
+  .end-screen { text-align: center; padding: 20px 0; }
+  .end-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div class="top-bar">
+    <div>
+      <select id="lesson-select"></select>
+      <button id="reset-lesson-btn">Reset</button>
+    </div>
+    <div class="stats-pill">
+      Wave: <strong id="wave-num">1</strong> |
+      Mastery: <strong id="lesson-mastered">0</strong>/<span id="lesson-total">0</span>
+    </div>
+  </div>
+
+  <div id="battle-view">
+    <div class="arena-header" id="arena-box">
+      <div class="bars-row">
+        <div class="bar-group">
+          <div class="bar-label"><span>Your Shield</span><span id="player-hp-text">100/100</span></div>
+          <div class="bar-track"><div class="bar-fill" id="player-hp-bar" style="width:100%; background:var(--hp-green);"></div></div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-label"><span id="boss-name">Wave Boss</span><span id="boss-hp-text">350/350 HP</span></div>
+          <div class="bar-track"><div class="bar-fill" id="boss-hp-bar" style="width:100%; background:var(--hp-red);"></div></div>
+        </div>
+      </div>
+
+      <div class="mode-badge mode-intercept" id="mode-badge">Phase 1: Intercept (15-25 DMG)</div>
+      <div class="prompt-row">
+        <div class="enemy-word" id="enemy-word">Loading...</div>
+        <button class="audio-btn" id="speak-btn" title="Listen to Japanese pronunciation">🔊</button>
+      </div>
+      <div class="enemy-reading" id="enemy-reading"></div>
+      <button class="hint-btn" id="scan-btn">Reveal Furigana (Reduces Attack DMG)</button>
+    </div>
+
+    <div id="intercept-field">
+      <div class="shield-line" title="Defend this shield!"></div>
+    </div>
+
+    <div id="forge-field" class="hidden">
+      <div style="font-size:0.84rem; color:var(--muted); margin-bottom:8px;">
+        Spell the Japanese word/phrase in order for <strong>30 DMG</strong>:
+      </div>
+      <div class="forge-slots" id="forge-slots"></div>
+      <div class="forge-pool" id="forge-pool"></div>
+      <div class="forge-actions">
+        <button id="forge-clear-btn">Clear</button>
+        <button class="forge-submit" id="forge-submit-btn">Forge Strike!</button>
+      </div>
+    </div>
+
+    <div class="combat-log" id="combat-log">Tap the matching English orb before it hits your shield!</div>
+  </div>
+
+  <div id="end-view" class="end-screen hidden">
+    <h2 id="end-title">Wave Boss Defeated!</h2>
+    <p id="end-summary" style="color:var(--muted); margin-bottom:20px;"></p>
+    <div class="end-actions">
+      <button id="next-wave-btn" style="background:var(--accent); color:#0f172a; font-weight:bold; padding:12px 22px;">Next Wave (10 Words)</button>
+      <button id="retry-wave-btn" style="padding:12px 18px;">Replay Wave</button>
+    </div>
+  </div>
+</div>
+
+<!-- Load shared Genki I vocabulary data -->
+<script src="data/genki1_vocab.js"></script>
+<script>
+const VOCAB_DB = window.VOCAB_DB || {};
+
+// ==========================================
+// JAPANESE TTS AUDIO ENGINE
+// ==========================================
+let jaVoice = null;
+
+function loadJapaneseVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const voices = window.speechSynthesis.getVoices();
+  jaVoice = voices.find(v => v.lang === 'ja-JP' || v.lang.startsWith('ja')) || null;
+}
+if ('speechSynthesis' in window) {
+  loadJapaneseVoice();
+  window.speechSynthesis.onvoiceschanged = loadJapaneseVoice;
+}
+
+function speakJapanese(item) {
+  if (!('speechSynthesis' in window) || !item) return;
+  window.speechSynthesis.cancel();
+
+  const sourceText = item.r || item.j;
+  const cleanText = sourceText
+    .replace(/[（(]\s*なになに\s*[）)]/g, 'なになに')
+    .replace(/[（(].*?[）)]/g, '')
+    .replace(/[～〜]/g, '')
+    .replace(/・/g, '、')
+    .replace(/(?<=[きしちにひみりぎじぢびぴゅょゃ])ぅ/g, 'ー')
+    .replace(/(?<=[かさたなはまやらわがざだばぱゃ])ぁ/g, 'ー')
+    .replace(/(?<=[きしちにひみりぎじぢびぴ])ぃ/g, 'ー')
+    .replace(/(?<=[けせてねへめれげぜでべぺ])ぇ/g, 'ー')
+    .replace(/(?<=[こそとのほもよろをごぞどぼぽょ])ぉ/g, 'ー')
+    .trim();
+
+  const utter = new SpeechSynthesisUtterance(cleanText);
+  utter.lang = 'ja-JP';
+  if (jaVoice) utter.voice = jaVoice;
+  utter.rate = 0.92;
+
+  const btn = document.getElementById('speak-btn');
+  utter.onstart = () => btn.classList.add('speaking');
+  utter.onend = () => btn.classList.remove('speaking');
+  utter.onerror = () => btn.classList.remove('speaking');
+
+  window.speechSynthesis.speak(utter);
+}
+
+// ==========================================
+// WAVE & BOSS COMBAT ENGINE
+// ==========================================
+const WAVE_SIZE = 10;
+
+let currentKey = Object.keys(VOCAB_DB)[0];
+let lessonItems = [];
+let waveQueue = [];
+let waveNumber = 1;
+let currentCard = null;
+
+let playerHP = 100;
+let bossMaxHP = 350;
+let bossHP = 350;
+
+let turnStartTime = 0;
+let hintUsed = false;
+let isTransitioning = false;
+
+let animFrameId = null;
+let orbs = [];
+let lastFrameTime = 0;
+
+let selectedTiles = [];
+let poolTiles = [];
+let forgeTargetClean = "";
+
+const lessonSelect = document.getElementById('lesson-select');
+const enemyWordEl = document.getElementById('enemy-word');
+const enemyReadingEl = document.getElementById('enemy-reading');
+const modeBadgeEl = document.getElementById('mode-badge');
+const interceptField = document.getElementById('intercept-field');
+const forgeField = document.getElementById('forge-field');
+const combatLog = document.getElementById('combat-log');
+const scanBtn = document.getElementById('scan-btn');
+const speakBtn = document.getElementById('speak-btn');
+
+if (!currentKey) {
+  enemyWordEl.textContent = "Data Error";
+  combatLog.textContent = "Could not load data/genki1_vocab.js. Check file path.";
+} else {
+  Object.keys(VOCAB_DB).forEach(key => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = VOCAB_DB[key].title;
+    lessonSelect.appendChild(opt);
+  });
+}
+
+lessonSelect.addEventListener('change', (e) => {
+  currentKey = e.target.value;
+  initLesson();
+});
+document.getElementById('reset-lesson-btn').addEventListener('click', initLesson);
+document.getElementById('next-wave-btn').addEventListener('click', () => {
+  waveNumber += 1;
+  startWave();
+});
+document.getElementById('retry-wave-btn').addEventListener('click', () => {
+  startWave();
+});
+
+speakBtn.addEventListener('click', () => {
+  if (currentCard) speakJapanese(currentCard);
+});
+
+scanBtn.addEventListener('click', () => {
+  if (hintUsed || isTransitioning) return;
+  hintUsed = true;
+  enemyReadingEl.textContent = currentCard.r;
+  scanBtn.disabled = true;
+});
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+function stopInterceptLoop() {
+  if (animFrameId) {
+    cancelAnimationFrame(animFrameId);
+    animFrameId = null;
+  }
+}
+
+function spawnDamagePopup(text, color = 'var(--gold)') {
+  const arena = document.getElementById('arena-box');
+  const pop = document.createElement('div');
+  pop.className = 'dmg-popup';
+  pop.style.color = color;
+  pop.textContent = text;
+  arena.appendChild(pop);
+  setTimeout(() => pop.remove(), 900);
+}
+
+function initLesson() {
+  if (!currentKey) return;
+  stopInterceptLoop();
+  waveNumber = 1;
+  const raw = VOCAB_DB[currentKey].data;
+  lessonItems = raw.map((item, idx) => ({
+    ...item,
+    uid: item.id !== undefined ? item.id : idx,
+    mastered: false
+  }));
+  startWave();
+}
+
+function startWave() {
+  stopInterceptLoop();
+  isTransitioning = false;
+  playerHP = 100;
+
+  const unmastered = shuffle(lessonItems.filter(i => !i.mastered));
+  const mastered = shuffle(lessonItems.filter(i => i.mastered));
+  const selected = [...unmastered, ...mastered].slice(0, WAVE_SIZE);
+
+  waveQueue = selected.map(item => ({
+    ...item,
+    phase: 1,
+    missedBefore: false
+  }));
+
+  bossMaxHP = waveQueue.length * 35;
+  bossHP = bossMaxHP;
+
+  document.getElementById('wave-num').textContent = waveNumber;
+  document.getElementById('boss-name').textContent = `${VOCAB_DB[currentKey].title} Boss (W${waveNumber})`;
+  document.getElementById('battle-view').classList.remove('hidden');
+  document.getElementById('end-view').classList.add('hidden');
+
+  updateHUD();
+  nextTurn();
+}
+
+function updateHUD() {
+  const masteredCount = lessonItems.filter(i => i.mastered).length;
+  document.getElementById('lesson-mastered').textContent = masteredCount;
+  document.getElementById('lesson-total').textContent = lessonItems.length;
+
+  document.getElementById('player-hp-text').textContent = `${playerHP}/100`;
+  const pBar = document.getElementById('player-hp-bar');
+  pBar.style.width = `${playerHP}%`;
+  pBar.style.background = playerHP > 35 ? 'var(--hp-green)' : 'var(--hp-red)';
+
+  document.getElementById('boss-hp-text').textContent = `${bossHP}/${bossMaxHP} HP`;
+  const bBar = document.getElementById('boss-hp-bar');
+  bBar.style.width = `${(bossHP / bossMaxHP) * 100}%`;
+}
+
+function nextTurn() {
+  stopInterceptLoop();
+  if (playerHP <= 0) return endWave(false);
+  if (bossHP <= 0 || waveQueue.length === 0) {
+    bossHP = 0;
+    updateHUD();
+    return endWave(true);
+  }
+
+  isTransitioning = false;
+  hintUsed = false;
+  scanBtn.disabled = false;
+  currentCard = waveQueue.shift();
+  enemyReadingEl.textContent = "";
+
+  if (currentCard.phase === 1) {
+    setupInterceptPhase();
+  } else {
+    setupForgePhase();
+  }
+}
+
+function setupInterceptPhase() {
+  interceptField.classList.remove('hidden');
+  forgeField.classList.add('hidden');
+  speakBtn.classList.remove('hidden');
+
+  enemyWordEl.textContent = currentCard.j;
+  enemyWordEl.classList.remove('english-prompt');
+
+  if (currentCard.missedBefore) {
+    modeBadgeEl.textContent = "Revenge Intercept! (15-25 DMG)";
+    modeBadgeEl.className = "mode-badge mode-revenge";
+  } else {
+    modeBadgeEl.textContent = "Phase 1: Intercept (15-25 DMG)";
+    modeBadgeEl.className = "mode-badge mode-intercept";
+  }
+
+  combatLog.textContent = "Tap the matching English orb before it hits your shield!";
+  combatLog.style.color = "var(--muted)";
+
+  interceptField.querySelectorAll('.orb').forEach(el => el.remove());
+  orbs = [];
+
+  const distractors = shuffle(lessonItems.filter(i => i.uid !== currentCard.uid)).slice(0, 3);
+  const options = shuffle([currentCard, ...distractors]);
+
+  const fieldWidth = interceptField.clientWidth || 340;
+  const laneHeight = 60;
+  // Scale speed proportionally to screen width so phones have fair reaction time
+  const baseSpeed = Math.max(26, fieldWidth * 0.075);
+
+  options.forEach((opt, idx) => {
+    const el = document.createElement('div');
+    el.className = 'orb';
+    el.textContent = opt.e;
+
+    const startX = fieldWidth - 110 + (idx * 35);
+    const startY = 12 + (idx * laneHeight);
+    const speed = baseSpeed + Math.random() * 12;
+
+    el.style.left = `${startX}px`;
+    el.style.top = `${startY}px`;
+
+    el.onclick = () => handleInterceptClick(opt, el);
+    interceptField.appendChild(el);
+
+    orbs.push({ item: opt, el, x: startX, y: startY, speed });
+  });
+
+  turnStartTime = performance.now();
+  lastFrameTime = turnStartTime;
+  animFrameId = requestAnimationFrame(updateOrbs);
+}
+
+function updateOrbs(now) {
+  if (isTransitioning) return;
+  const dt = (now - lastFrameTime) / 1000;
+  lastFrameTime = now;
+
+  let breached = false;
+  for (const orb of orbs) {
+    orb.x -= orb.speed * dt;
+    orb.el.style.left = `${orb.x}px`;
+
+    if (orb.x <= 8 && orb.item.uid === currentCard.uid) {
+      breached = true;
+      break;
+    }
+  }
+
+  if (breached) {
+    handleFailure("Shield breached! Too slow.");
+    return;
+  }
+
+  animFrameId = requestAnimationFrame(updateOrbs);
+}
+
+function handleInterceptClick(selectedItem, el) {
+  if (isTransitioning) return;
+
+  if (selectedItem.uid === currentCard.uid) {
+    isTransitioning = true;
+    stopInterceptLoop();
+    el.classList.add('hit-ok');
+    enemyReadingEl.textContent = currentCard.r;
+    speakJapanese(currentCard);
+
+    const elapsedSec = (performance.now() - turnStartTime) / 1000;
+    const isCrit = elapsedSec <= 3.5 && !hintUsed;
+    const dmg = hintUsed ? 10 : (isCrit ? 25 : 15);
+
+    bossHP = Math.max(0, bossHP - dmg);
+    spawnDamagePopup(isCrit ? `CRIT -${dmg} HP!` : `-${dmg} HP`, isCrit ? 'var(--gold)' : '#86efac');
+
+    currentCard.phase = 2;
+    const insertPos = Math.min(waveQueue.length, 3 + Math.floor(Math.random() * 3));
+    waveQueue.splice(insertPos, 0, currentCard);
+
+    combatLog.textContent = isCrit
+      ? `CRITICAL (${elapsedSec.toFixed(1)}s)! Dealt ${dmg} DMG! Phase 2 Spelling unlocked.`
+      : `Direct Hit! Dealt ${dmg} DMG! Phase 2 Spelling unlocked.`;
+    combatLog.style.color = isCrit ? "var(--gold)" : "#86efac";
+
+    updateHUD();
+    setTimeout(nextTurn, 1550);
+  } else {
+    el.classList.add('hit-bad');
+    handleFailure(`Wrong orb! "${selectedItem.e}" is not ${currentCard.j}.`);
+  }
+}
+
+function setupForgePhase() {
+  interceptField.classList.add('hidden');
+  forgeField.classList.remove('hidden');
+  speakBtn.classList.add('hidden');
+
+  modeBadgeEl.textContent = "Phase 2: Forge Spelling (30 DMG)";
+  modeBadgeEl.className = "mode-badge mode-forge";
+
+  enemyWordEl.textContent = currentCard.e;
+  enemyWordEl.classList.add('english-prompt');
+
+  combatLog.textContent = "Tap the character tiles below to spell the Japanese word!";
+  combatLog.style.color = "var(--muted)";
+
+  forgeTargetClean = currentCard.j.replace(/[～〜（）()]/g, '');
+  const targetChars = Array.from(forgeTargetClean);
+
+  const otherChars = lessonItems
+    .filter(i => i.uid !== currentCard.uid)
+    .flatMap(i => Array.from(i.j.replace(/[～〜（）()]/g, '')))
+    .filter(ch => !targetChars.includes(ch));
+
+  const distractorCount = Math.min(4, Math.max(2, 7 - targetChars.length));
+  const distractors = shuffle([...new Set(otherChars)]).slice(0, distractorCount);
+
+  poolTiles = shuffle([...targetChars, ...distractors]).map((char, idx) => ({
+    id: idx,
+    char: char,
+    used: false
+  }));
+  selectedTiles = [];
+
+  renderForge();
+}
+
+function renderForge() {
+  const slotsEl = document.getElementById('forge-slots');
+  const poolEl = document.getElementById('forge-pool');
+  slotsEl.innerHTML = '';
+  poolEl.innerHTML = '';
+
+  selectedTiles.forEach((tile, slotIdx) => {
+    const btn = document.createElement('button');
+    btn.className = 'slot-tile';
+    btn.textContent = tile.char;
+    btn.onclick = () => {
+      if (isTransitioning) return;
+      tile.used = false;
+      selectedTiles.splice(slotIdx, 1);
+      renderForge();
+    };
+    slotsEl.appendChild(btn);
+  });
+
+  poolTiles.forEach(tile => {
+    const btn = document.createElement('button');
+    btn.className = 'pool-tile';
+    btn.textContent = tile.char;
+    btn.disabled = tile.used || isTransitioning;
+    btn.onclick = () => {
+      if (isTransitioning || tile.used) return;
+      tile.used = true;
+      selectedTiles.push(tile);
+      renderForge();
+    };
+    poolEl.appendChild(btn);
+  });
+}
+
+document.getElementById('forge-clear-btn').onclick = () => {
+  if (isTransitioning) return;
+  poolTiles.forEach(t => t.used = false);
+  selectedTiles = [];
+  renderForge();
+};
+
+document.getElementById('forge-submit-btn').onclick = () => {
+  if (isTransitioning || selectedTiles.length === 0) return;
+
+  const builtWord = selectedTiles.map(t => t.char).join('');
+  if (builtWord === forgeTargetClean) {
+    isTransitioning = true;
+    enemyWordEl.textContent = currentCard.j;
+    enemyWordEl.classList.remove('english-prompt');
+    enemyReadingEl.textContent = currentCard.r;
+    speakBtn.classList.remove('hidden');
+    speakJapanese(currentCard);
+
+    const dmg = hintUsed ? 15 : 30;
+    bossHP = Math.max(0, bossHP - dmg);
+    spawnDamagePopup(`FORGE -${dmg} HP!`, '#d8b4fe');
+
+    const masterRef = lessonItems.find(i => i.uid === currentCard.uid);
+    if (masterRef) masterRef.mastered = true;
+
+    combatLog.textContent = `FORGE STRIKE! Dealt ${dmg} DMG & Mastered "${currentCard.j}"!`;
+    combatLog.style.color = "var(--gold)";
+
+    updateHUD();
+    setTimeout(nextTurn, 1750);
+  } else {
+    handleFailure(`Incorrect spelling ("${builtWord}"). Target was "${currentCard.j}".`);
+  }
+};
+
+function handleFailure(reasonText) {
+  isTransitioning = true;
+  stopInterceptLoop();
+
+  enemyWordEl.textContent = currentCard.j;
+  enemyWordEl.classList.remove('english-prompt');
+  enemyReadingEl.textContent = currentCard.r;
+  speakBtn.classList.remove('hidden');
+  speakJapanese(currentCard);
+
+  currentCard.phase = 1;
+  currentCard.missedBefore = true;
+  playerHP = Math.max(0, playerHP - 20);
+
+  const arena = document.getElementById('arena-box');
+  arena.classList.add('shake');
+  spawnDamagePopup('-20 Shield!', 'var(--hp-red)');
+  setTimeout(() => arena.classList.remove('shake'), 300);
+
+  combatLog.textContent = `${reasonText} Boss hits for 20 DMG! Returns in 3 turns.`;
+  combatLog.style.color = "#fca5a5";
+
+  const insertPos = Math.min(waveQueue.length, 3);
+  waveQueue.splice(insertPos, 0, currentCard);
+
+  updateHUD();
+  setTimeout(nextTurn, 2100);
+}
+
+function endWave(victory) {
+  stopInterceptLoop();
+  document.getElementById('battle-view').classList.add('hidden');
+  document.getElementById('end-view').classList.remove('hidden');
+
+  const masteredCount = lessonItems.filter(i => i.mastered).length;
+  const remaining = lessonItems.length - masteredCount;
+
+  document.getElementById('end-title').textContent = victory
+    ? `Wave ${waveNumber} Boss Defeated!`
+    : "Your Shield Shattered!";
+
+  document.getElementById('end-summary').textContent = remaining > 0
+    ? `Lesson Mastery: ${masteredCount} / ${lessonItems.length} words mastered (${remaining} remaining).`
+    : `Congratulations! You mastered all ${lessonItems.length} words in ${VOCAB_DB[currentKey].title}!`;
+
+  document.getElementById('next-wave-btn').textContent = remaining > 0
+    ? `Next Wave (${Math.min(WAVE_SIZE, remaining)} New Words)`
+    : "Start Bonus Review Wave";
+}
+
+initLesson();
+</script>
+</body>
+</html>
