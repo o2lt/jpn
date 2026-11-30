@@ -1,9 +1,16 @@
 window.toPhoneticTtsText = function(rawReading) {
   let s = (rawReading || '')
+    // 1. Normalize （なになに） / (なになに) to なになに
     .replace(/[（(]\s*なになに\s*[）)]/g, 'なになに')
+    // 2. Replace 1 or more tildes (〜, ～, 〜〜, etc.) with なになに
+    .replace(/[～〜]+/g, 'なになに')
+    // 3. Deduplicate adjacent なになに (e.g., from ～(なになに)～)
+    .replace(/(なになに)+/g, 'なになに')
+    // 4. Strip other parenthetical notes like （〜を） or (な)
     .replace(/[（(].*?[）)]/g, '')
-    .replace(/[～〜]/g, '')
+    // 5. Convert middots to short pauses
     .replace(/・/g, '、')
+    // 6. Normalize small-kana vowel extensions to ー
     .replace(/(?<=[きしちにひみりぎじぢびぴゅょゃ])ぅ/g, 'ー')
     .replace(/(?<=[かさたなはまやらわがざだばぱゃ])ぁ/g, 'ー')
     .replace(/(?<=[きしちにひみりぎじぢびぴ])ぃ/g, 'ー')
