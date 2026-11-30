@@ -395,8 +395,9 @@
   </div>
 </div>
 
-<!-- Load shared Genki I vocabulary data -->
+<!-- Load shared Genki I vocabulary data and TTS helper -->
 <script src="data/genki1_vocab.js"></script>
+<script src="js/tts_helper.js"></script>
 <script>
 const VOCAB_DB = window.VOCAB_DB || {};
 
@@ -420,22 +421,14 @@ function speakJapanese(item) {
   window.speechSynthesis.cancel();
 
   const sourceText = item.r || item.j;
-  const cleanText = sourceText
-    .replace(/[（(]\s*なになに\s*[）)]/g, 'なになに')
-    .replace(/[（(].*?[）)]/g, '')
-    .replace(/[～〜]/g, '')
-    .replace(/・/g, '、')
-    .replace(/(?<=[きしちにひみりぎじぢびぴゅょゃ])ぅ/g, 'ー')
-    .replace(/(?<=[かさたなはまやらわがざだばぱゃ])ぁ/g, 'ー')
-    .replace(/(?<=[きしちにひみりぎじぢびぴ])ぃ/g, 'ー')
-    .replace(/(?<=[けせてねへめれげぜでべぺ])ぇ/g, 'ー')
-    .replace(/(?<=[こそとのほもよろをごぞどぼぽょ])ぉ/g, 'ー')
-    .trim();
+  const cleanText = typeof window.toPhoneticTtsText === 'function'
+    ? window.toPhoneticTtsText(sourceText)
+    : sourceText;
 
   const utter = new SpeechSynthesisUtterance(cleanText);
   utter.lang = 'ja-JP';
   if (jaVoice) utter.voice = jaVoice;
-  utter.rate = 0.92;
+  utter.rate = 0.88;
 
   const btn = document.getElementById('speak-btn');
   utter.onstart = () => btn.classList.add('speaking');
